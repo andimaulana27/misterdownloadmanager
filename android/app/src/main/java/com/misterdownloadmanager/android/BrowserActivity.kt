@@ -1753,7 +1753,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
      * stream the page asked for (a player asks for the master playlist first), else the page.
      */
     private fun videoPage(t: BrowserTab) {
-        val stream = t.streams.firstOrNull { offered(it) }
+        val stream = t.streams.firstOrNull { offered(it) } ?: t.played?.takeIf { offered(it) }
         val json = JSONObject()
             .put("page", t.url)
             .put("stream", stream ?: JSONObject.NULL)

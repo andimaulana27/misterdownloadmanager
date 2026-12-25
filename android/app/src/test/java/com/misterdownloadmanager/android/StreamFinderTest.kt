@@ -10,6 +10,7 @@ class StreamFinderTest {
     fun aStreamIsItsKindAndAddress() {
         assertEquals(StreamFinder.Found("https://cdn.example/play?id=1", true), StreamFinder.read("m https://cdn.example/play?id=1"))
         assertEquals(StreamFinder.Found("http://cdn.example/a", false), StreamFinder.read("p http://cdn.example/a"))
+        assertEquals(StreamFinder.Found("https://cdn.example/v?id=2", false, true), StreamFinder.read("v https://cdn.example/v?id=2"))
     }
 
     @Test

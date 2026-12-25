@@ -185,6 +185,11 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      */
     val streams = java.util.concurrent.CopyOnWriteArrayList<String>()
 
+    /** What the page's `<video>` played last from its own address: looked up when there is no stream. */
+    @Volatile
+    var played: String? = null
+        private set
+
     /** The origin of the frame whose code fetched a stream (an embedded player's), by its address. */
     val streamOrigins = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -194,7 +199,9 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      */
     private fun streamFound(stream: StreamFinder.Found, origin: String) {
         if (origin.startsWith("http://") || origin.startsWith("https://")) streamOrigins[stream.url] = origin
-        if (stream.master) {
+        if (stream.played) {
+            played = stream.url
+        } else if (stream.master) {
             streams.remove(stream.url)
             streams.add(0, stream.url)
         } else {
@@ -310,6 +317,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         media.clear()
         streams.clear()
         streamOrigins.clear()
+        played = null
         player = false
         error = null
         certError = false

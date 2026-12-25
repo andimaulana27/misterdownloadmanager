@@ -18,16 +18,20 @@ object StreamFinder {
     private const val PORT = "mdmStreams"
     private const val MAX_ADDRESS = 16 * 1024
 
-    /** A stream a page's code fetched; `master`: the playlist that lists its qualities. */
-    data class Found(val url: String, val master: Boolean)
+    /**
+     * A stream a page's code fetched; `master`: the playlist that lists its qualities; `played`:
+     * not fetched by code but what a `<video>` itself plays, from an address that may not say
+     * what it is (`/play?id=1`): a file or a stream, which the look-up tells apart.
+     */
+    data class Found(val url: String, val master: Boolean, val played: Boolean = false)
 
-    /** A page's message ("m" or "p", a space, the address). Null: not one (any page can send anything). */
+    /** A page's message ("m", "p" or "v", a space, the address). Null: not one (any page can send anything). */
     fun read(data: String): Found? {
-        if (data.length > MAX_ADDRESS || !(data.startsWith("m ") || data.startsWith("p "))) return null
+        if (data.length > MAX_ADDRESS || data.length < 2 || data[0] !in "mpv" || data[1] != ' ') return null
         val url = data.substring(2)
         if (!url.startsWith("http://") && !url.startsWith("https://")) return null
         if (url.any { it <= ' ' }) return null
-        return Found(url, data[0] == 'm')
+        return Found(url, data[0] == 'm', data[0] == 'v')
     }
 
     /** On for the pages `web` loads from here on. A WebView too old for it: nothing changes. */
@@ -78,6 +82,11 @@ object StreamFinder {
               if (r.ok && r.body && !r.bodyUsed && /^https?:/.test(r.url)) head(r.clone());
             } catch (e) {} }, function(){});
             return asked; };
+          document.addEventListener('playing', function(e) { try {
+            var v = e.target, a = v instanceof HTMLVideoElement ? v.currentSrc.split('#')[0] : '';
+            if (!/^https?:/.test(a) || told['v' + a]) return; told['v' + a] = 1;
+            port.postMessage('v ' + a);
+          } catch (e) {} }, true);
           var X = XMLHttpRequest.prototype, go = X.send;
           X.send = function() {
             this.addEventListener('load', function() { try {
