@@ -1,7 +1,9 @@
-# The full edition's APK for a phone (arm64-v8a), from this fork's code: a debug build, signed
-# with a debug key made on the runner. Run by hand: Actions, APK for my phone, Run workflow.
+# The full edition's APK for a phone (arm64-v8a), from this fork's branch perbaikan-deteksi-video: a debug build, signed
+# with a debug key made on the runner. Runs when that branch is pushed.
 name: APK for my phone
 on:
+  push:
+    branches: [perbaikan-deteksi-video]
   workflow_dispatch:
 permissions:
   contents: read
