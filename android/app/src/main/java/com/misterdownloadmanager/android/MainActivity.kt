@@ -59,7 +59,6 @@ class MainActivity : GameActivity() {
             // starts again in a new one, this intent with it.
             Log.w("mdm", "the activity was made again in the same process: starting the app again")
             super.onCreate(savedInstanceState)
-        HiddenFolder.mark(this)
             startAgain(intent)
             return
         }
@@ -73,6 +72,7 @@ class MainActivity : GameActivity() {
         // logged; one before it called Activity's own onCreate (a libmdm.so that won't load)
         // still ends the launch in Android's SuperNotCalledException.
         Startup.begin(this)
+        HiddenFolder.mark(this)
         Startup.reached(StartupMachine.State.NATIVE_LIBRARY)
         try {
             super.onCreate(savedInstanceState)
