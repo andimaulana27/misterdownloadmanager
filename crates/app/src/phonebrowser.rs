@@ -335,6 +335,9 @@ pub struct Video {
     /// The stream the page played (an HLS or DASH playlist, its first): what yt-dlp looks up,
     /// as when that address is typed in Add a link (#2479); the page is its referrer.
     pub stream: Option<String>,
+    /// The origin of the frame that played the stream, when the browser knows it: an embedded
+    /// player's stream is asked for with the player's site as its referrer, not the page's.
+    pub stream_origin: Option<String>,
     pub title: Option<String>,
     pub cookies: Option<String>,
     pub user_agent: Option<String>,
@@ -364,11 +367,17 @@ fn video_command(v: Video) -> Result<mdm_ipc::Command, String> {
     }
     let blank = |s: Option<String>| s.filter(|v| !v.trim().is_empty());
     let stream = v.stream.filter(|s| web(s)).filter(|s| refused(s).is_none());
+    let origin = |s: &str| url::Url::parse(s).ok().map(|u| u.origin());
+    let referer = v
+        .stream_origin
+        .filter(|o| stream.is_some() && web(o) && origin(o) != origin(&v.page))
+        .map(|o| format!("{}/", o.trim_end_matches('/')))
+        .unwrap_or_else(|| v.page.clone());
     Ok(mdm_ipc::Command {
         video_page: Some(stream.unwrap_or_else(|| v.page.clone())),
         video_title: blank(v.title),
-        page_url: Some(v.page.clone()),
-        referer: Some(v.page),
+        page_url: Some(v.page),
+        referer: Some(referer),
         cookies: blank(v.cookies),
         user_agent: blank(v.user_agent),
         private: v.private,
@@ -1051,6 +1060,29 @@ mod tests {
         assert_eq!(plain_name(".."), "");
         assert_eq!(plain_name("x:y?.txt"), "x_y_.txt");
         assert_eq!(plain_name("..."), "");
+    }
+
+    #[test]
+    fn an_embedded_players_stream_has_its_site_as_referrer() {
+        let page = "https://site.example/watch/1";
+        let of = |stream: Option<&str>, origin: &str| {
+            video_command(Video {
+                page: page.into(),
+                stream: stream.map(Into::into),
+                stream_origin: Some(origin.into()),
+                ..Default::default()
+            })
+            .unwrap()
+            .referer
+        };
+        let stream = Some("https://cdn.example/play?id=1");
+        assert_eq!(
+            of(stream, "https://player.example").as_deref(),
+            Some("https://player.example/")
+        );
+        assert_eq!(of(stream, "https://site.example").as_deref(), Some(page));
+        assert_eq!(of(stream, "null").as_deref(), Some(page));
+        assert_eq!(of(None, "https://player.example").as_deref(), Some(page));
     }
 
     /// #2479: Video found on a page that plays an HLS stream looks the stream up (yt-dlp finds

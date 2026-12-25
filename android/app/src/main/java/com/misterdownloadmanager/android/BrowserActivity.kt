@@ -1757,6 +1757,7 @@ class BrowserActivity : AppCompatActivity(), TabScreen {
         val json = JSONObject()
             .put("page", t.url)
             .put("stream", stream ?: JSONObject.NULL)
+            .put("stream_origin", stream?.let { t.streamOrigins[it] } ?: JSONObject.NULL)
             .put("title", t.title)
             .put("cookies", t.cookies(stream ?: t.url) ?: JSONObject.NULL)
             .put("user_agent", t.userAgent())

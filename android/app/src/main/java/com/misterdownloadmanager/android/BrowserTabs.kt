@@ -185,6 +185,25 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
      */
     val streams = java.util.concurrent.CopyOnWriteArrayList<String>()
 
+    /** The origin of the frame whose code fetched a stream (an embedded player's), by its address. */
+    val streamOrigins = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * A stream recognised by what it holds ([StreamFinder]). One listing its qualities goes
+     * first: Video found looks up the first.
+     */
+    private fun streamFound(stream: StreamFinder.Found, origin: String) {
+        if (origin.startsWith("http://") || origin.startsWith("https://")) streamOrigins[stream.url] = origin
+        if (stream.master) {
+            streams.remove(stream.url)
+            streams.add(0, stream.url)
+        } else {
+            streams.addIfAbsent(stream.url)
+        }
+        media.add(stream.url)
+        screen?.tabChanged(this)
+    }
+
     @Volatile
     var player = false
 
@@ -290,6 +309,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         shield.pageStarted(address)
         media.clear()
         streams.clear()
+        streamOrigins.clear()
         player = false
         error = null
         certError = false
@@ -433,6 +453,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(w, COSMETIC_JS, setOf("*"))
         }
+        StreamFinder.start(w) { stream, origin -> streamFound(stream, origin) }
         w.webViewClient = Client(this)
         w.webChromeClient = Chrome(this)
         w.setDownloadListener { address, ua, disposition, mime, length ->
@@ -594,7 +615,7 @@ class BrowserTab(val private: Boolean, var url: String, var title: String = "") 
             tab.shield.count { it.requests.incrementAndGet() }
             val accept = request.requestHeaders["Accept"] ?: request.requestHeaders["accept"] ?: ""
             if (isMedia(address, accept) && tab.media.add(address)) {
-                if (isStream(address)) tab.streams.add(address)
+                if (isStream(address)) tab.streams.addIfAbsent(address)
                 view.post { tab.screen?.tabChanged(tab) }
             }
             val page = tab.page
