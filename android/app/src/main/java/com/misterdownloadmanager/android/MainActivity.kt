@@ -59,6 +59,7 @@ class MainActivity : GameActivity() {
             // starts again in a new one, this intent with it.
             Log.w("mdm", "the activity was made again in the same process: starting the app again")
             super.onCreate(savedInstanceState)
+        HiddenFolder.mark(this)
             startAgain(intent)
             return
         }
